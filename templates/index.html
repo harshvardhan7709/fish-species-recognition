@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fish Species Classifier</title>
+<style>
+  :root {
+    --bg: #f4f8fb; --card: #ffffff; --text: #12263a; --muted: #5f7285;
+    --accent: #0a7ea4; --accent-2: #0fb5a6; --border: #d8e3ec; --bar-bg: #e6eef4;
+    --danger: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1620; --card: #12212e; --text: #e8f1f8; --muted: #8fa5b8;
+      --accent: #38bdf8; --accent-2: #2dd4bf; --border: #223546; --bar-bg: #1b2e3e;
+      --danger: #ff7b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+  }
+  header {
+    padding: 32px 20px 8px; text-align: center;
+  }
+  header h1 { margin: 0 0 6px; font-size: 1.9rem; }
+  header p { margin: 0; color: var(--muted); }
+  main {
+    max-width: 920px; margin: 24px auto 60px; padding: 0 20px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+  }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+  }
+  .card h2 { margin: 0 0 14px; font-size: 1.05rem; }
+  #drop {
+    border: 2px dashed var(--border); border-radius: 14px; min-height: 280px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; cursor: pointer; transition: .15s; overflow: hidden; position: relative;
+    color: var(--muted); padding: 16px;
+  }
+  #drop.hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  #drop .icon { font-size: 2.6rem; margin-bottom: 8px; }
+  #preview { max-width: 100%; max-height: 300px; border-radius: 10px; display: none; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  button {
+    flex: 1; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--border);
+    font-size: 1rem; cursor: pointer; background: transparent; color: var(--text);
+  }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff; border: none; font-weight: 600;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #result-empty { color: var(--muted); min-height: 200px; display: flex; align-items: center; justify-content: center; text-align: center; }
+  #result { display: none; }
+  .top { text-align: center; margin-bottom: 18px; }
+  .top .label { font-size: 1.7rem; font-weight: 700; }
+  .top .conf { color: var(--muted); margin-top: 4px; }
+  .row { margin-bottom: 10px; }
+  .row .meta { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 4px; }
+  .bar { height: 10px; border-radius: 99px; background: var(--bar-bg); overflow: hidden; }
+  .bar > span {
+    display: block; height: 100%; width: 0; border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .6s ease;
+  }
+  .row.first .meta { font-weight: 600; }
+  #error { color: var(--danger); margin-top: 12px; display: none; }
+  .spinner {
+    width: 18px; height: 18px; border: 3px solid rgba(255,255,255,.4); border-top-color: #fff;
+    border-radius: 50%; display: inline-block; animation: spin .7s linear infinite; vertical-align: -3px; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .species { margin-top: 18px; font-size: .85rem; color: var(--muted); }
+  .species b { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🐟 Fish Species Classifier</h1>
+  <p>Upload a fish photo and the model will identify the species.</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1. Choose an image</h2>
+    <div id="drop" tabindex="0">
+      <div id="placeholder">
+        <div class="icon">📁</div>
+        <div><b>Drag &amp; drop</b> an image here<br>or click to browse</div>
+        <div style="font-size:.8rem;margin-top:8px">PNG, JPG, WEBP · up to 10 MB</div>
+      </div>
+      <img id="preview" alt="Preview">
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="actions">
+      <button id="clear" disabled>Clear</button>
+      <button id="go" class="primary" disabled>Identify fish</button>
+    </div>
+    <div id="error"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. Prediction</h2>
+    <div id="result-empty">Results will appear here.</div>
+    <div id="result">
+      <div class="top">
+        <div class="label" id="top-label"></div>
+        <div class="conf" id="top-conf"></div>
+      </div>
+      <div id="bars"></div>
+    </div>
+    <div class="species">
+      Trained on: {% for c in classes %}<b>{{ c }}</b>{% if not loop.last %}, {% endif %}{% endfor %}
+    </div>
+  </section>
+</main>
+
+<script>
+  const drop = document.getElementById("drop");
+  const fileInput = document.getElementById("file");
+  const preview = document.getElementById("preview");
+  const placeholder = document.getElementById("placeholder");
+  const goBtn = document.getElementById("go");
+  const clearBtn = document.getElementById("clear");
+  const errorBox = document.getElementById("error");
+  const resultBox = document.getElementById("result");
+  const resultEmpty = document.getElementById("result-empty");
+  let currentFile = null;
+
+  function showError(msg) { errorBox.textContent = msg; errorBox.style.display = msg ? "block" : "none"; }
+
+  function setFile(file) {
+    showError("");
+    if (!file || !file.type.startsWith("image/")) { showError("Please choose an image file."); return; }
+    currentFile = file;
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+    placeholder.style.display = "none";
+    goBtn.disabled = false; clearBtn.disabled = false;
+    resultBox.style.display = "none"; resultEmpty.style.display = "flex";
+  }
+
+  function reset() {
+    currentFile = null; fileInput.value = "";
+    preview.style.display = "none"; placeholder.style.display = "block";
+    goBtn.disabled = true; clearBtn.disabled = true;
+    resultBox.style.display = "none"; resultEmpty.style.display = "flex";
+    showError("");
+  }
+
+  drop.addEventListener("click", () => fileInput.click());
+  drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+  fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hover"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("hover"); }));
+  drop.addEventListener("drop", e => setFile(e.dataTransfer.files[0]));
+  clearBtn.addEventListener("click", reset);
+
+  // Paste an image from clipboard
+  window.addEventListener("paste", e => {
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+    if (item) setFile(item.getAsFile());
+  });
+
+  goBtn.addEventListener("click", async () => {
+    if (!currentFile) return;
+    showError("");
+    goBtn.disabled = true;
+    goBtn.innerHTML = '<span class="spinner"></span>Analyzing…';
+    try {
+      const fd = new FormData();
+      fd.append("image", currentFile);
+      const res = await fetch("/predict", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Prediction failed.");
+      render(data);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      goBtn.disabled = false; goBtn.textContent = "Identify fish";
+    }
+  });
+
+  function render(data) {
+    const pct = v => (v * 100).toFixed(1) + "%";
+    document.getElementById("top-label").textContent = data.prediction.label;
+    document.getElementById("top-conf").textContent = pct(data.prediction.confidence) + " confidence";
+    const bars = document.getElementById("bars");
+    bars.innerHTML = "";
+    data.all.forEach((r, i) => {
+      const row = document.createElement("div");
+      row.className = "row" + (i === 0 ? " first" : "");
+      row.innerHTML = `<div class="meta"><span></span><span>${pct(r.confidence)}</span></div>
+                       <div class="bar"><span></span></div>`;
+      row.querySelector(".meta span").textContent = r.label;
+      bars.appendChild(row);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        row.querySelector(".bar > span").style.width = (r.confidence * 100) + "%";
+      }));
+    });
+    resultEmpty.style.display = "none";
+    resultBox.style.display = "block";
+  }
+</script>
+</body>
+</html>
