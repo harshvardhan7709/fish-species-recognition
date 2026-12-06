@@ -1,26 +1,53 @@
-# Fish Species Classifier – local web app
+# Fish Species Classifier
 
-## Folder layout
-```
+A deep learning project that identifies fish species from an uploaded photo. The model is built with TensorFlow and Keras using MobileNetV2 transfer learning, and it runs as a local web application using Flask.
+
+## Features
+
+- Classifies fish images into 9 species
+- Interactive web interface with drag-and-drop image upload
+- Shows the predicted species along with confidence scores for every class
+- Runs locally at http://localhost:5000
+
+## Tech Stack
+
+- Python
+- TensorFlow / Keras (MobileNetV2)
+- Flask
+- HTML, CSS and JavaScript
+
+## Project Structure
+
 fish-app/
-├── app.py
-├── requirements.txt
-├── fish_model.keras      <- created from your notebook (step 1)
-├── class_names.json      <- created from your notebook (step 1)
-└── templates/
-    └── index.html
-```
+  app.py                  Flask server
+  fish_model.keras        Trained model
+  class_names.json        Class labels in model output order
+  requirements.txt        Python dependencies
+  templates/
+    index.html            Web interface
 
-## Steps
-1. Open your notebook, train the model, then add and run the code from
-   `save_model_snippet.py` as a new last cell. Copy the two files it creates
-   (`fish_model.keras`, `class_names.json`) into this folder.
-2. Install packages (a virtual environment is recommended):
-   ```
+## How to Run
+
+1. Train the model in the notebook and save it as fish_model.keras along with class_names.json.
+2. Place both files in the same folder as app.py.
+3. Install the dependencies:
+
    pip install -r requirements.txt
-   ```
-3. Start the server:
-   ```
+
+4. Start the server:
+
    python app.py
-   ```
-4. Open http://localhost:5000 in your browser.
+
+5. Open http://localhost:5000 in your browser and upload a fish image.
+
+## How It Works
+
+The uploaded image is resized to 224x224 pixels and preprocessed in the same way as during training. The model then predicts probabilities for each species, and the web page displays the top prediction and the confidence for all classes.
+
+## Current Status
+
+This project is still in progress. I am working on improving model accuracy and adding support for more species.
+
+## Feedback
+
+Suggestions and feedback are welcome.
